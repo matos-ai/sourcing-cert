@@ -1,41 +1,20 @@
 use thiserror::Error;
 
-pub const TILE_ENTRIES: u64 = 256;
+use crate::domain::certificate_log::{BLOCK_ENTRIES, BlockIndex};
 
 const X509_ENTRY: u16 = 0;
 const PRECERT_ENTRY: u16 = 1;
 const TIMESTAMP_BYTES: usize = 8;
 const ISSUER_KEY_HASH_BYTES: usize = 32;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub struct TileIndex(u64);
-
-impl TileIndex {
-    pub const fn containing(entry: u64) -> Self {
-        Self(entry / TILE_ENTRIES)
+pub fn tile_path(block: BlockIndex) -> String {
+    let mut path = format!("{:03}", block.get() % 1000);
+    let mut rest = block.get() / 1000;
+    while rest > 0 {
+        path = format!("x{:03}/{path}", rest % 1000);
+        rest /= 1000;
     }
-
-    pub const fn first_entry(self) -> u64 {
-        self.0 * TILE_ENTRIES
-    }
-
-    pub const fn next(self) -> Self {
-        Self(self.0 + 1)
-    }
-
-    pub const fn is_complete(self, tree_size: u64) -> bool {
-        self.next().first_entry() <= tree_size
-    }
-
-    pub fn path(self) -> String {
-        let mut path = format!("{:03}", self.0 % 1000);
-        let mut rest = self.0 / 1000;
-        while rest > 0 {
-            path = format!("x{:03}/{path}", rest % 1000);
-            rest /= 1000;
-        }
-        format!("tile/data/{path}")
-    }
+    format!("tile/data/{path}")
 }
 
 #[derive(Debug, Error, PartialEq, Eq)]
@@ -44,17 +23,17 @@ pub enum TileError {
     Truncated,
     #[error("the entry type {0} is unknown")]
     UnknownEntryType(u16),
-    #[error("the tile holds {0} entries instead of {TILE_ENTRIES}")]
+    #[error("the tile holds {0} entries instead of {BLOCK_ENTRIES}")]
     Incomplete(usize),
 }
 
 pub fn certificates(tile: &[u8]) -> Result<Vec<&[u8]>, TileError> {
     let mut reader = Reader(tile);
-    let mut certificates = Vec::with_capacity(TILE_ENTRIES as usize);
+    let mut certificates = Vec::with_capacity(BLOCK_ENTRIES as usize);
     while !reader.0.is_empty() {
         certificates.push(reader.entry()?);
     }
-    if certificates.len() as u64 != TILE_ENTRIES {
+    if certificates.len() as u64 != BLOCK_ENTRIES {
         return Err(TileError::Incomplete(certificates.len()));
     }
     Ok(certificates)
@@ -137,7 +116,7 @@ mod tests {
 
     #[test]
     fn both_entry_types_give_their_certificate() {
-        let tile: Vec<u8> = (0..TILE_ENTRIES)
+        let tile: Vec<u8> = (0..BLOCK_ENTRIES)
             .flat_map(|entry| match entry % 2 {
                 0 => final_certificate(b"final"),
                 _ => precertificate(b"pre"),
@@ -167,20 +146,11 @@ mod tests {
 
     #[test]
     fn the_path_groups_digits_by_three() {
-        let path = |tile: u64| TileIndex::containing(tile * TILE_ENTRIES).path();
+        let path = |index| tile_path(BlockIndex::new(index));
 
         assert_eq!(path(0), "tile/data/000");
         assert_eq!(path(999), "tile/data/999");
         assert_eq!(path(1000), "tile/data/x001/000");
         assert_eq!(path(1_234_067), "tile/data/x001/x234/067");
-    }
-
-    #[test]
-    fn a_tile_is_complete_once_the_tree_covers_it() {
-        let tile = TileIndex::containing(300);
-
-        assert_eq!(tile.first_entry(), 256);
-        assert!(!tile.is_complete(511));
-        assert!(tile.is_complete(512));
     }
 }

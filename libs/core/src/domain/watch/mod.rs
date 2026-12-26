@@ -1,6 +1,8 @@
-use std::{collections::BTreeSet, str::FromStr};
+use std::str::FromStr;
 
 use thiserror::Error;
+
+use super::sighting::{Sighting, Sightings};
 
 #[derive(Debug, Error, PartialEq, Eq)]
 pub enum WatchError {
@@ -78,12 +80,6 @@ impl Tld {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
-pub struct Match {
-    pub domain: String,
-    pub hostname: String,
-}
-
 #[derive(Debug, Clone)]
 pub struct Watch {
     patterns: Vec<Pattern>,
@@ -98,14 +94,14 @@ impl Watch {
         Ok(Self { patterns, tlds })
     }
 
-    pub fn matches<'a>(&self, hostnames: impl IntoIterator<Item = &'a str>) -> BTreeSet<Match> {
+    pub fn sight<'a>(&self, hostnames: impl IntoIterator<Item = &'a str>) -> Sightings {
         hostnames
             .into_iter()
             .filter_map(|hostname| self.keep(hostname))
             .collect()
     }
 
-    fn keep(&self, hostname: &str) -> Option<Match> {
+    fn keep(&self, hostname: &str) -> Option<Sighting> {
         let hostname = hostname.trim_end_matches('.').to_ascii_lowercase();
         let wanted = !hostname.starts_with("*.")
             && self
@@ -117,7 +113,7 @@ impl Watch {
             return None;
         }
         let domain = psl::domain_str(&hostname).filter(|domain| *domain != hostname)?;
-        Some(Match {
+        Some(Sighting {
             domain: domain.to_owned(),
             hostname,
         })
@@ -138,23 +134,21 @@ mod tests {
 
     fn domains(watch: &Watch, hostnames: &[&str]) -> Vec<String> {
         watch
-            .matches(hostnames.iter().copied())
-            .into_iter()
-            .map(|found| found.domain)
+            .sight(hostnames.iter().copied())
+            .by_domain()
+            .map(|(domain, _)| domain.to_owned())
             .collect()
     }
 
     #[test]
     fn spec_cert_1_a_matching_name_gives_its_domain() {
-        let found = watch(&["iam.*"], &["fr"]).matches(["IAM.Exemple.fr"]);
+        let sightings = watch(&["iam.*"], &["fr"]).sight(["IAM.Exemple.fr"]);
 
-        assert_eq!(
-            found.into_iter().collect::<Vec<_>>(),
-            [Match {
-                domain: "exemple.fr".into(),
-                hostname: "iam.exemple.fr".into()
-            }]
-        );
+        let expected = Sighting {
+            domain: "exemple.fr".into(),
+            hostname: "iam.exemple.fr".into(),
+        };
+        assert_eq!(sightings, Sightings::from_iter([expected]));
     }
 
     #[test]

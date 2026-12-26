@@ -5,7 +5,7 @@ use x509_parser::{extensions::GeneralName, parse_x509_certificate};
 #[error("the certificate cannot be read")]
 pub struct UnreadableCertificate;
 
-pub fn hostnames(der: &[u8]) -> Result<Vec<String>, UnreadableCertificate> {
+pub fn hostnames(der: &[u8]) -> Result<Vec<&str>, UnreadableCertificate> {
     let (_, certificate) = parse_x509_certificate(der).map_err(|_| UnreadableCertificate)?;
     let names = certificate
         .subject_alternative_name()
@@ -14,7 +14,7 @@ pub fn hostnames(der: &[u8]) -> Result<Vec<String>, UnreadableCertificate> {
         .into_iter()
         .flat_map(|extension| &extension.value.general_names)
         .filter_map(|name| match name {
-            GeneralName::DNSName(name) => Some((*name).to_owned()),
+            GeneralName::DNSName(name) => Some(*name),
             _ => None,
         })
         .collect())
