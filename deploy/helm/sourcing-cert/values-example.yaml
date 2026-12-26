@@ -1,0 +1,20 @@
+image:
+  tag: sha-0000000
+
+config:
+  patterns: ["iam.*", "auth.*", "sso.*"]
+  tlds: [fr]
+  logs: [willow, sycamore, parcelyard, plumbersarms, monument, statue, gouda, halloumi]
+
+secrets:
+  existingSecret: sourcing-cert-db-app
+  databaseUrlKey: uri
+
+networkPolicy:
+  enabled: true
+  external:
+    postgres:
+      to:
+        - podSelector:
+            matchLabels:
+              cnpg.io/cluster: sourcing-cert-db

@@ -1,0 +1,10 @@
+apiVersion: v2
+name: sourcing-cert
+description: Follows public certificate logs and keeps the domains whose certificates name a watched host.
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+kubeVersion: ">=1.28.0-0"
+home: https://github.com/matos-ai/sourcing-cert
+sources:
+  - https://github.com/matos-ai/sourcing-cert
