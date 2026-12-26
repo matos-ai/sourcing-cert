@@ -22,6 +22,15 @@ impl FromIterator<Sighting> for Sightings {
 }
 
 impl Sightings {
+    pub fn restricted_to(mut self, domains: &[String]) -> Self {
+        self.0.retain(|domain, _| domains.contains(domain));
+        self
+    }
+
+    pub fn append(&mut self, mut other: Self) {
+        self.0.append(&mut other.0);
+    }
+
     pub fn by_domain(&self) -> impl Iterator<Item = (&str, &BTreeSet<String>)> {
         self.0
             .iter()

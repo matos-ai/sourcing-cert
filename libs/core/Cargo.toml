@@ -10,11 +10,13 @@ psl.workspace = true
 reqwest.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+sqlx.workspace = true
 thiserror.workspace = true
 x509-parser.workspace = true
 
 [dev-dependencies]
 rcgen.workspace = true
+tokio.workspace = true
 
 [lints]
 workspace = true
