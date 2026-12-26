@@ -1,0 +1,76 @@
+# -- Default values for the sourcing-cert chart. Postgres is external.
+# Install the chart once per use, each with its own settings and its own database.
+
+nameOverride: ""
+fullnameOverride: ""
+
+global:
+  # -- Image pull secrets of the pod.
+  imagePullSecrets: []
+  # -- Labels added to every resource.
+  labels: {}
+
+image:
+  repository: ghcr.io/matos-ai/sourcing-cert
+  # -- Empty uses the appVersion of the chart.
+  tag: ""
+  pullPolicy: IfNotPresent
+
+config:
+  # -- Host names to keep (PATTERNS).
+  patterns: ["iam.*", "auth.*", "sso.*"]
+  # -- Extensions to keep, such as `fr` (TLDS). Empty keeps every extension.
+  tlds: []
+  # -- Names of the certificate logs to read (LOGS). A name without an open log stops the program at startup.
+  logs: [willow, sycamore]
+  # -- Value of RUST_LOG (tracing EnvFilter).
+  logFilter: info,sqlx=warn
+
+secrets:
+  # -- Name of a Secret created out of band. The chart only references it.
+  existingSecret: sourcing-cert
+  # -- Key of the Secret holding the Postgres connection string. Use `uri` with the `<cluster>-app` Secret of CloudNativePG.
+  databaseUrlKey: DATABASE_URL
+
+podAnnotations: {}
+terminationGracePeriodSeconds: 30
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 32Mi
+  limits:
+    memory: 128Mi
+
+podSecurityContext:
+  runAsNonRoot: true
+  seccompProfile:
+    type: RuntimeDefault
+
+containerSecurityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: ["ALL"]
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
+
+networkPolicy:
+  # -- Refuses every incoming connection and restricts the outgoing ones.
+  enabled: false
+  # -- Peers for DNS.
+  dnsTo:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+  # -- `to` is a list of NetworkPolicyPeer; empty means any destination on the listed ports.
+  external:
+    postgres:
+      to: []
+      ports: [5432]
+    # -- The certificate logs and their public list.
+    logs:
+      to: []
+      ports: [443]

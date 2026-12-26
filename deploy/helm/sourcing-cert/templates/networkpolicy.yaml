@@ -1,0 +1,24 @@
+{{- if .Values.networkPolicy.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "sourcing-cert.fullname" . }}
+  labels:
+    {{- include "sourcing-cert.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "sourcing-cert.selectorLabels" . | nindent 6 }}
+  policyTypes: [Ingress, Egress]
+  ingress: []
+  egress:
+    - to:
+        {{- toYaml .Values.networkPolicy.dnsTo | nindent 8 }}
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    {{- include "sourcing-cert.egress" .Values.networkPolicy.external.postgres | nindent 4 }}
+    {{- include "sourcing-cert.egress" .Values.networkPolicy.external.logs | nindent 4 }}
+{{- end }}
