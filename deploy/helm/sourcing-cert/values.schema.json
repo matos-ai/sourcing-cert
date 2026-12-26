@@ -50,6 +50,15 @@
         "databaseUrlKey": { "type": "string", "minLength": 1 }
       }
     },
+    "matos": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "existingSecret": { "type": "string" },
+        "urlKey": { "type": "string", "minLength": 1 },
+        "maxPerDay": { "type": "integer", "minimum": 1 }
+      }
+    },
     "podAnnotations": { "type": "object" },
     "terminationGracePeriodSeconds": { "type": "integer", "minimum": 1 },
     "resources": { "type": "object" },
@@ -69,6 +78,7 @@
           "additionalProperties": false,
           "properties": {
             "postgres": { "$ref": "#/definitions/dependency" },
+            "matos": { "$ref": "#/definitions/dependency" },
             "logs": { "$ref": "#/definitions/dependency" }
           }
         }

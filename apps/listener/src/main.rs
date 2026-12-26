@@ -1,4 +1,5 @@
 mod follower;
+mod sender;
 mod settings;
 
 use std::{
@@ -10,11 +11,12 @@ use anyhow::{Context, bail};
 use chrono::Utc;
 use clap::Parser;
 use sourcing_cert_core::{
-    application::{OpenLogs, ReadLog},
+    application::{OpenLogs, ReadLog, SendSignal},
     domain::watch::Watch,
     infrastructure::{
         certificate_log::StaticCtClient,
-        postgres::{PgSightingRepository, migrate},
+        matos::MatosSource,
+        postgres::{PgSightingRepository, PgSignalRepository, migrate},
     },
 };
 use sqlx::postgres::PgPoolOptions;
@@ -24,12 +26,13 @@ use tokio::{
         ctrl_c,
         unix::{SignalKind, signal},
     },
+    task::JoinSet,
     time::sleep,
 };
 use tracing::{info, warn};
 use tracing_subscriber::EnvFilter;
 
-use crate::{follower::Follower, settings::Settings};
+use crate::{follower::Follower, sender::send, settings::Settings};
 
 const LOG_LIST_INTERVAL: Duration = Duration::from_secs(24 * 60 * 60);
 const LOG_FILTER: &str = "info,sqlx=warn";
@@ -62,6 +65,10 @@ async fn run(settings: Settings) -> anyhow::Result<()> {
     if settings.logs.0.is_empty() {
         bail!("LOGS names no certificate log");
     }
+    let matos = match settings.matos_url.trim() {
+        "" => None,
+        hook => Some(MatosSource::new(hook).context("MATOS_URL is invalid")?),
+    };
     let client = StaticCtClient::new()?;
     let open_logs = OpenLogs::new(client.clone(), settings.logs.0);
     let logs = open_logs.execute(Utc::now()).await?;
@@ -75,6 +82,23 @@ async fn run(settings: Settings) -> anyhow::Result<()> {
         .await
         .context("cannot migrate the database")?;
 
+    let mut senders = JoinSet::new();
+    match matos {
+        Some(matos) => {
+            info!(
+                max_per_day = settings.max_per_day,
+                "sending domains to matos"
+            );
+            let repository = PgSignalRepository::new(pool.clone());
+            senders.spawn(send(SendSignal::new(
+                matos,
+                repository,
+                settings.max_per_day,
+            )));
+        }
+        None => info!("MATOS_URL is empty, domains are only recorded"),
+    }
+
     let read_log = ReadLog::new(client, PgSightingRepository::new(pool), watch);
     let mut follower = Follower::new(read_log);
     follower.follow_only(&logs);
@@ -82,6 +106,7 @@ async fn run(settings: Settings) -> anyhow::Result<()> {
         select! {
             () = sleep(LOG_LIST_INTERVAL) => {}
             () = follower.failed() => bail!("a log reader crashed"),
+            Some(_) = senders.join_next() => bail!("the matos sender crashed"),
         }
         match open_logs.execute(Utc::now()).await {
             Ok(logs) => follower.follow_only(&logs),

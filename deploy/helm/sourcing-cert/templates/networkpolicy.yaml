@@ -21,4 +21,7 @@ spec:
           port: 53
     {{- include "sourcing-cert.egress" .Values.networkPolicy.external.postgres | nindent 4 }}
     {{- include "sourcing-cert.egress" .Values.networkPolicy.external.logs | nindent 4 }}
+    {{- if .Values.matos.existingSecret }}
+    {{- include "sourcing-cert.egress" .Values.networkPolicy.external.matos | nindent 4 }}
+    {{- end }}
 {{- end }}

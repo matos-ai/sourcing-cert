@@ -1,5 +1,6 @@
 use sqlx::PgPool;
 
+use super::unavailable;
 use crate::domain::{
     certificate_log::{BlockIndex, LogUrl},
     sighting::{
@@ -94,8 +95,4 @@ impl SightingRepository for PgSightingRepository {
 
 fn first_entry(block: BlockIndex) -> Result<i64, RepositoryError> {
     i64::try_from(block.first_entry()).map_err(|_| RepositoryError::Position)
-}
-
-fn unavailable(error: sqlx::Error) -> RepositoryError {
-    RepositoryError::Unavailable(error.to_string())
 }

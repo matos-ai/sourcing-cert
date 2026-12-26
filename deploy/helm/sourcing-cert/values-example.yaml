@@ -10,6 +10,10 @@ secrets:
   existingSecret: sourcing-cert-db-app
   databaseUrlKey: uri
 
+matos:
+  existingSecret: sourcing-cert-matos
+  maxPerDay: 50
+
 networkPolicy:
   enabled: true
   external:
