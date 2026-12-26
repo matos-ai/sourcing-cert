@@ -8,4 +8,5 @@ data:
   PATTERNS: {{ join "," .Values.config.patterns | quote }}
   TLDS: {{ join "," .Values.config.tlds | quote }}
   LOGS: {{ join "," .Values.config.logs | quote }}
+  MAX_PER_DAY: {{ .Values.matos.maxPerDay | quote }}
   RUST_LOG: {{ .Values.config.logFilter | quote }}

@@ -32,6 +32,14 @@ secrets:
   # -- Key of the Secret holding the Postgres connection string. Use `uri` with the `<cluster>-app` Secret of CloudNativePG.
   databaseUrlKey: DATABASE_URL
 
+matos:
+  # -- Name of a Secret holding the webhook address of the Matos source. Empty: domains are recorded, nothing is sent.
+  existingSecret: ""
+  # -- Key of that Secret (MATOS_URL). The address contains the token of the source.
+  urlKey: MATOS_URL
+  # -- Domains sent per day at most, latest first, in UTC (MAX_PER_DAY).
+  maxPerDay: 50
+
 podAnnotations: {}
 terminationGracePeriodSeconds: 30
 
@@ -70,6 +78,10 @@ networkPolicy:
     postgres:
       to: []
       ports: [5432]
+    # -- The Matos API, reached when matos.existingSecret is set.
+    matos:
+      to: []
+      ports: [443]
     # -- The certificate logs and their public list.
     logs:
       to: []

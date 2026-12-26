@@ -15,8 +15,9 @@ thiserror.workspace = true
 x509-parser.workspace = true
 
 [dev-dependencies]
+axum.workspace = true
 rcgen.workspace = true
-tokio.workspace = true
+tokio = { workspace = true, features = ["net"] }
 
 [lints]
 workspace = true

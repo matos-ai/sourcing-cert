@@ -1,4 +1,4 @@
-use std::str::FromStr;
+use std::{num::NonZeroU32, str::FromStr};
 
 use clap::Parser;
 
@@ -52,6 +52,21 @@ pub struct Settings {
         hide_env_values = true
     )]
     pub database_url: String,
+    #[arg(
+        help = "Webhook address of the Matos source that receives the domains; nothing is sent when empty",
+        long,
+        env = "MATOS_URL",
+        hide_env_values = true,
+        default_value = ""
+    )]
+    pub matos_url: String,
+    #[arg(
+        help = "Domains sent to Matos per day at most, latest first (UTC)",
+        long,
+        env = "MAX_PER_DAY",
+        default_value = "50"
+    )]
+    pub max_per_day: NonZeroU32,
 }
 
 #[cfg(test)]
