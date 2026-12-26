@@ -1,7 +1,10 @@
 mod follower;
 mod settings;
 
-use std::{io, time::Duration};
+use std::{
+    io::{self, IsTerminal},
+    time::Duration,
+};
 
 use anyhow::{Context, bail};
 use chrono::Utc;
@@ -29,16 +32,21 @@ use tracing_subscriber::EnvFilter;
 use crate::{follower::Follower, settings::Settings};
 
 const LOG_LIST_INTERVAL: Duration = Duration::from_secs(24 * 60 * 60);
+const LOG_FILTER: &str = "info,sqlx=warn";
 const MAX_CONNECTIONS: u32 = 5;
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     let settings = Settings::parse();
-    let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"));
-    tracing_subscriber::fmt()
-        .json()
+    let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new(LOG_FILTER));
+    let logs = tracing_subscriber::fmt()
         .with_env_filter(filter)
-        .init();
+        .with_target(false);
+    if io::stdout().is_terminal() {
+        logs.init();
+    } else {
+        logs.json().init();
+    }
 
     select! {
         result = run(settings) => result,

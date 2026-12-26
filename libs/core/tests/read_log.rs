@@ -12,7 +12,10 @@ use sourcing_cert_core::{
             Block, BlockIndex, LogUrl,
             ports::{CertificateLog, LogError},
         },
-        sighting::ports::{RepositoryError, SightingRepository},
+        sighting::{
+            Sighting, Sightings,
+            ports::{RepositoryError, SightingRepository},
+        },
         watch::Watch,
     },
     infrastructure::postgres::PgSightingRepository,
@@ -57,6 +60,16 @@ impl CertificateLog for FakeLog {
             .flatten()
             .ok_or_else(|| LogError::Unreadable("damaged".into()))
     }
+}
+
+fn sightings(names: &[(&str, &str)]) -> Sightings {
+    names
+        .iter()
+        .map(|(domain, hostname)| Sighting {
+            domain: (*domain).to_owned(),
+            hostname: (*hostname).to_owned(),
+        })
+        .collect()
 }
 
 type Reader = ReadLog<FakeLog, PgSightingRepository>;
@@ -112,7 +125,7 @@ async fn spec_cert_7_a_matching_domain_is_recorded(pool: PgPool) {
         Pass {
             entries: 256,
             unreadable: 1,
-            new_domains: 1,
+            new_domains: sightings(&[("exemple.fr", "iam.exemple.fr")]),
             behind: 0
         }
     );
@@ -131,7 +144,10 @@ async fn spec_cert_3_a_renewal_is_not_a_new_domain(pool: PgPool) {
 
     let pass = reader.execute(&log()).await.unwrap();
 
-    assert_eq!((pass.entries, pass.new_domains), (768, 1));
+    assert_eq!(
+        (pass.entries, pass.new_domains),
+        (768, sightings(&[("exemple.fr", "iam.exemple.fr")]))
+    );
     assert_eq!(
         domains(&pool).await,
         [(
@@ -151,7 +167,10 @@ async fn spec_cert_4_a_restart_resumes_where_it_stopped(pool: PgPool) {
 
     let pass = reader(&source, &pool).execute(&log()).await.unwrap();
 
-    assert_eq!((pass.entries, pass.new_domains), (256, 1));
+    assert_eq!(
+        (pass.entries, pass.new_domains),
+        (256, sightings(&[("deux.fr", "iam.deux.fr")]))
+    );
     assert_eq!(domains(&pool).await.len(), 2);
 }
 
@@ -166,7 +185,10 @@ async fn a_damaged_block_is_not_skipped(pool: PgPool) {
     ));
 
     source.publish(1, &["iam.exemple.fr"]);
-    assert_eq!(reader.execute(&log()).await.unwrap().new_domains, 1);
+    assert_eq!(
+        reader.execute(&log()).await.unwrap().new_domains,
+        sightings(&[("exemple.fr", "iam.exemple.fr")])
+    );
 }
 
 #[sqlx::test(migrations = "../../migrations")]
@@ -186,7 +208,10 @@ async fn a_block_is_recorded_once_even_by_two_instances(pool: PgPool) {
 
     let outcomes = [first, second];
     assert_eq!(
-        outcomes.iter().filter(|one| matches!(one, Ok(1))).count(),
+        outcomes
+            .iter()
+            .filter(|one| matches!(one, Ok(new) if new == &["exemple.fr"]))
+            .count(),
         1
     );
     assert_eq!(

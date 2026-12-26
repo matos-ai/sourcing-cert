@@ -50,7 +50,7 @@ impl SightingRepository for PgSightingRepository {
         log: &LogUrl,
         block: BlockIndex,
         sightings: &Sightings,
-    ) -> Result<usize, RepositoryError> {
+    ) -> Result<Vec<String>, RepositoryError> {
         let mut transaction = self.0.begin().await.map_err(unavailable)?;
         let moved = sqlx::query(
             "UPDATE positions SET next_entry = $3, updated_at = now()
@@ -65,7 +65,7 @@ impl SightingRepository for PgSightingRepository {
         if moved.rows_affected() == 0 {
             return Err(RepositoryError::AlreadyRead);
         }
-        let mut new_domains = 0;
+        let mut new_domains = Vec::new();
         for (domain, hostnames) in sightings.by_domain() {
             let hostnames: Vec<&str> = hostnames.iter().map(String::as_str).collect();
             let is_new: Option<bool> = sqlx::query_scalar(
@@ -83,7 +83,9 @@ impl SightingRepository for PgSightingRepository {
             .fetch_optional(&mut *transaction)
             .await
             .map_err(unavailable)?;
-            new_domains += usize::from(is_new == Some(true));
+            if is_new == Some(true) {
+                new_domains.push(domain.to_owned());
+            }
         }
         transaction.commit().await.map_err(unavailable)?;
         Ok(new_domains)

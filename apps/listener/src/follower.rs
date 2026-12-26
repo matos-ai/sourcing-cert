@@ -11,7 +11,7 @@ use tokio::{
     task::{AbortHandle, JoinSet},
     time::sleep,
 };
-use tracing::{info, warn};
+use tracing::{debug, info, warn};
 
 const POLL_INTERVAL: Duration = Duration::from_secs(30);
 const FIRST_RETRY: Duration = Duration::from_secs(1);
@@ -70,12 +70,14 @@ async fn follow<L: CertificateLog, R: SightingRepository>(read_log: ReadLog<L, R
         match read_log.execute(&log).await {
             Ok(pass) => {
                 retry = FIRST_RETRY;
+                for (domain, hostnames) in pass.new_domains.by_domain() {
+                    info!(domain, ?hostnames, "domain found");
+                }
                 if pass.entries > 0 {
-                    info!(
+                    debug!(
                         log = log.as_str(),
                         entries = pass.entries,
                         unreadable = pass.unreadable,
-                        new_domains = pass.new_domains,
                         behind = pass.behind,
                         "log read"
                     );
@@ -130,8 +132,8 @@ mod tests {
             _: &LogUrl,
             _: BlockIndex,
             _: &Sightings,
-        ) -> Result<usize, RepositoryError> {
-            Ok(0)
+        ) -> Result<Vec<String>, RepositoryError> {
+            Ok(vec![])
         }
     }
 

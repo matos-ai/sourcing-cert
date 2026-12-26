@@ -5,7 +5,10 @@ use crate::domain::{
         BLOCK_ENTRIES, BlockIndex, LogUrl,
         ports::{CertificateLog, LogError},
     },
-    sighting::ports::{RepositoryError, SightingRepository},
+    sighting::{
+        Sightings,
+        ports::{RepositoryError, SightingRepository},
+    },
     watch::Watch,
 };
 
@@ -23,7 +26,7 @@ pub enum ReadLogError {
 pub struct Pass {
     pub entries: u64,
     pub unreadable: u64,
-    pub new_domains: usize,
+    pub new_domains: Sightings,
     pub behind: u64,
 }
 
@@ -66,7 +69,9 @@ impl<L: CertificateLog, R: SightingRepository> ReadLog<L, R> {
             }
             let block = self.certificate_log.block(log, index).await?;
             let sightings = self.watch.sight(block.hostnames.iter().map(String::as_str));
-            pass.new_domains += self.repository.record(log, index, &sightings).await?;
+            let new_domains = self.repository.record(log, index, &sightings).await?;
+            pass.new_domains
+                .append(sightings.restricted_to(&new_domains));
             pass.unreadable += block.unreadable;
             pass.entries += BLOCK_ENTRIES;
             index = index.next();

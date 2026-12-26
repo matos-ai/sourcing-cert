@@ -30,5 +30,5 @@ pub trait SightingRepository: Send + Sync {
         log: &LogUrl,
         block: BlockIndex,
         sightings: &Sightings,
-    ) -> impl Future<Output = Result<usize, RepositoryError>> + Send;
+    ) -> impl Future<Output = Result<Vec<String>, RepositoryError>> + Send;
 }
